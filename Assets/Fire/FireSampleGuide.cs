@@ -22,11 +22,14 @@ namespace LatentVoiceSamples
         void OnEnable() { Voice.OnKeywordDetected += OnHeard; }
         void OnDisable() { Voice.OnKeywordDetected -= OnHeard; }
 
+        float _lastLoudness;
+
         void OnHeard(string word)
         {
             _lastWord = word;
+            _lastLoudness = Voice.LastKeywordLoudness;
             _lastWordTime = Time.unscaledTime;
-            Debug.Log("[Fire sample] heard 「" + word + "」", this);
+            Debug.Log("[Fire sample] heard 「" + word + "」, loudness " + _lastLoudness.ToString("0.00"), this);
         }
 
         void Update()
@@ -130,8 +133,9 @@ namespace LatentVoiceSamples
                 if (!string.IsNullOrEmpty(_lastWord))
                 {
                     bool fresh = Time.unscaledTime - _lastWordTime < 1.5f;
-                    GUILayout.Label(fresh ? "<color=#FFD166><b>Heard 「" + _lastWord + "」</b></color>"
-                                          : "Last heard: 「" + _lastWord + "」", _line);
+                    string loud = "  (loudness " + _lastLoudness.ToString("0.00") + ", " + (fire != null && _lastLoudness >= fire.loudFrom ? "loud" : "quiet") + ")";
+                    GUILayout.Label(fresh ? "<color=#FFD166><b>Heard 「" + _lastWord + "」" + loud + "</b></color>"
+                                          : "Last heard: 「" + _lastWord + "」" + loud, _line);
                 }
             }
             else if (state != VoiceState.Starting && !Checking)
@@ -153,13 +157,16 @@ namespace LatentVoiceSamples
             Color keep = GUI.color;
             GUI.color = new Color(1f, 1f, 1f, 0.15f);
             GUI.DrawTexture(r, Texture2D.whiteTexture);
-            GUI.color = _level < 0.35f ? new Color(0.6f, 0.6f, 0.6f) : _level < 0.85f ? new Color(0.49f, 0.99f, 0.6f)
-                                                                                        : new Color(1f, 0.6f, 0.2f);
+            float loudFrom = fire != null ? fire.loudFrom : 1f;   // the loud zone: from FireOnWord's Loud From to the end
+            GUI.color = new Color(1f, 0.38f, 0.22f, 0.35f);
+            GUI.DrawTexture(new Rect(r.x + r.width * loudFrom, r.y, r.width * (1f - loudFrom), r.height), Texture2D.whiteTexture);
+            GUI.color = _level < loudFrom ? new Color(1f, 0.75f, 0.2f) : new Color(1f, 0.38f, 0.22f);
             GUI.DrawTexture(new Rect(r.x, r.y, r.width * _level, r.height), Texture2D.whiteTexture);
             GUI.color = Color.white;
             GUI.DrawTexture(new Rect(r.x + r.width * _peak - 1f, r.y, 2f, r.height), Texture2D.whiteTexture);
             GUI.color = keep;
             GUILayout.EndHorizontal();
+            GUILayout.Label("<color=#BBBBBB>quiet</color>   <color=#FF6138>loud (red zone): a bigger fire</color>", _line);
             if (_level < 0.2f) GUILayout.Label("<color=#999999>Quiet. If the bar never moves, check the microphone permission.</color>", _line);
         }
     }

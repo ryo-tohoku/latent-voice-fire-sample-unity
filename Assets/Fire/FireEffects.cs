@@ -38,23 +38,29 @@ namespace LatentVoiceSamples
             Apply();
         }
 
-        public void Light()
+        public void Light() { Light(0.5f); }
+
+        /// <summary>strength 0 (a quiet word) to 1 (a shout): a stronger word makes a bigger burst and flash, and a
+        /// shout (0.75 or more) grows the fire two steps at once.</summary>
+        public void Light(float strength)
         {
+            strength = Mathf.Clamp01(strength);
+            int steps = strength >= 0.75f ? 2 : 1;
             if (Size == 0)
             {
-                Size = 1;
-                Debug.Log("[Fire sample] the fire is lit", this);
+                Size = Mathf.Min(steps, maxSize);
+                Debug.Log("[Fire sample] the fire is lit (strength " + strength.ToString("0.00") + ")", this);
                 fire.Play(true);
             }
             else
             {
-                Size = Mathf.Min(Size + 1, maxSize);
-                Debug.Log("[Fire sample] the fire flares up (size " + Size + "/" + maxSize + ")", this);
-                if (sound != null && flareSound != null) sound.PlayOneShot(flareSound, flareVolume);
+                Size = Mathf.Min(Size + steps, maxSize);
+                Debug.Log("[Fire sample] the fire flares up (size " + Size + "/" + maxSize + ", strength " + strength.ToString("0.00") + ")", this);
+                if (sound != null && flareSound != null) sound.PlayOneShot(flareSound, flareVolume * (0.5f + 0.5f * strength));
             }
             Apply();
-            fire.Emit(40 * Size);   // a burst, so saying the word again always shows
-            _flash = 1f;
+            fire.Emit(Mathf.RoundToInt(40 * Size * (0.4f + 1.6f * strength)));   // a burst, so saying the word again always shows
+            _flash = 0.4f + 1.2f * strength;
         }
 
         public void PutOut()
