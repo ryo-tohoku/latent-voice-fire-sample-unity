@@ -1,7 +1,7 @@
 // FireSampleGuide — on-screen help and Console messages for the "Fire" sample.
 //
-// Shows what Latent Voice is doing (Voice.State and Voice.Status), what to say, and the last word heard, and logs each
-// change once. It is only a guide: delete this object and the sample still works.
+// Shows what Latent Voice is doing (Voice.State and Voice.Status), what to say, the microphone level, "speaking" while
+// someone talks, and the last word heard, and logs each change once. It is only a guide: delete this object and the sample still works.
 using System.Linq;
 using UnityEngine;
 using Latent;
@@ -165,6 +165,8 @@ namespace LatentVoiceSamples
             GUI.color = Color.white;
             GUI.DrawTexture(new Rect(r.x + r.width * _peak - 1f, r.y, 2f, r.height), Texture2D.whiteTexture);
             GUI.color = keep;
+            // Voice.IsSpeaking: true while someone is talking, whether or not it is one of the words.
+            GUILayout.Label(Voice.IsSpeaking ? "<color=#7CFC9A>speaking</color>" : "", _line, GUILayout.Width(66));
             GUILayout.EndHorizontal();
             GUILayout.Label("<color=#BBBBBB>quiet</color>   <color=#FF6138>loud (red zone): a bigger fire</color>", _line);
             if (_level < 0.2f) GUILayout.Label("<color=#999999>Quiet. If the bar never moves, check the microphone permission.</color>", _line);
