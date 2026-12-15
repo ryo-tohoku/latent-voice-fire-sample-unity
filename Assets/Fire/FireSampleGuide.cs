@@ -19,15 +19,45 @@ namespace LatentVoiceSamples
         GUIStyle _box, _title, _line;
         float _level, _peak, _peakAt;   // the meter: smoothed level, and a peak that holds briefly
 
-        void OnEnable() { Voice.OnKeywordDetected += OnHeard; }
-        void OnDisable() { Voice.OnKeywordDetected -= OnHeard; }
+        void OnEnable()
+        {
+            Voice.OnKeywordDetected += OnHeard;
+            Voice.OnHoldStarted += OnHold;
+            Voice.OnHoldUpdated += OnHold;
+            Voice.OnHoldEnded += OnHoldEnded;
+        }
+
+        void OnDisable()
+        {
+            Voice.OnKeywordDetected -= OnHeard;
+            Voice.OnHoldStarted -= OnHold;
+            Voice.OnHoldUpdated -= OnHold;
+            Voice.OnHoldEnded -= OnHoldEnded;
+        }
 
         float _lastLoudness;
+        float _lastHeld = -1f;      // seconds the last held command was held when its end word came; -1 = not an end word
+        string _holdWord = "";      // the held command that is open now, and for how long
+        float _holdSeconds;
+
+        void OnHold(VoiceHoldInfo hold) { _holdWord = hold.Start; _holdSeconds = hold.HeldSeconds; }
+
+        // A held command's end word is never delivered as a keyword, so show it here, as the last word heard.
+        void OnHoldEnded(VoiceHoldInfo hold)
+        {
+            _holdWord = "";
+            if (hold.EndReason != VoiceHoldEnd.EndSound) return;
+            _lastWord = hold.End;
+            _lastHeld = hold.HeldSeconds;
+            _lastWordTime = Time.unscaledTime;
+            Debug.Log("[Fire sample] heard 「" + hold.End + "」 after " + hold.HeldSeconds.ToString("0.0") + " s", this);
+        }
 
         void OnHeard(string word)
         {
             _lastWord = word;
             _lastLoudness = Voice.LastKeywordLoudness;
+            _lastHeld = -1f;
             _lastWordTime = Time.unscaledTime;
             Debug.Log("[Fire sample] heard 「" + word + "」, loudness " + _lastLoudness.ToString("0.00"), this);
         }
@@ -79,6 +109,7 @@ namespace LatentVoiceSamples
             if (fire == null) return "Say a registered word.";
             string s = "Say 「" + fire.fireWord + "」 to light the fire (again to make it bigger)";
             if (!string.IsNullOrEmpty(fire.stopWord)) s += ", 「" + fire.stopWord + "」 to put it out";
+            if (!string.IsNullOrEmpty(fire.windWord)) s += ", hold 「" + fire.windWord + "」 to gather fog, then 「ブロウ」 to blow it away";
             return s + ".";
         }
 
@@ -130,10 +161,12 @@ namespace LatentVoiceSamples
             {
                 GUILayout.Label(Instruction(), _line);
                 LevelMeter();
+                if (_holdWord != "") GUILayout.Label("<color=#FFD166><b>Holding 「" + _holdWord + "」 " + _holdSeconds.ToString("0.0") + " s</b></color>", _line);
                 if (!string.IsNullOrEmpty(_lastWord))
                 {
                     bool fresh = Time.unscaledTime - _lastWordTime < 1.5f;
-                    string loud = "  (loudness " + _lastLoudness.ToString("0.00") + ", " + (fire != null && _lastLoudness >= fire.loudFrom ? "loud" : "quiet") + ")";
+                    string loud = _lastHeld >= 0f ? "  (after " + _lastHeld.ToString("0.0") + " s)"
+                        : "  (loudness " + _lastLoudness.ToString("0.00") + ", " + (fire != null && _lastLoudness >= fire.loudFrom ? "loud" : "quiet") + ")";
                     GUILayout.Label(fresh ? "<color=#FFD166><b>Heard 「" + _lastWord + "」" + loud + "</b></color>"
                                           : "Last heard: 「" + _lastWord + "」" + loud, _line);
                 }
